@@ -1,0 +1,57 @@
+create table public.messages (
+  id uuid not null default gen_random_uuid (),
+  sender_id uuid not null,
+  content text not null,
+  created_at timestamp with time zone not null default now(),
+  conversation_id uuid not null,
+  constraint messages_pkey primary key (id),
+  constraint messages_conversation_id_fkey foreign KEY (conversation_id) references conversations (id) on delete CASCADE,
+  constraint messages_sender_id_fkey foreign KEY (sender_id) references users (id)
+) TABLESPACE pg_default;
+
+create table public.participants (
+  conversation_id uuid not null,
+  user_id uuid not null,
+  joined_at timestamp with time zone null default CURRENT_TIMESTAMP,
+  constraint participants_pkey primary key (conversation_id, user_id),
+  constraint participants_conversation_id_fkey foreign KEY (conversation_id) references conversations (id) on delete CASCADE,
+  constraint participants_user_id_fkey foreign KEY (user_id) references users (id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create index IF not exists idx_participants_conversation on public.participants using btree (conversation_id) TABLESPACE pg_default;
+
+create table public.conversations (
+  id uuid not null default gen_random_uuid (),
+  name character varying(100) null,
+  is_group boolean null default false,
+  created_at timestamp with time zone null default CURRENT_TIMESTAMP,
+  constraint conversations_pkey primary key (id)
+) TABLESPACE pg_default;
+
+create table public.friendships (
+  id uuid not null default gen_random_uuid (),
+  sender_id uuid null,
+  receiver_id uuid null,
+  status character varying(20) null default 'pending'::character varying,
+  created_at timestamp with time zone null default CURRENT_TIMESTAMP,
+  constraint friendships_pkey primary key (id),
+  constraint friendships_sender_id_receiver_id_key unique (sender_id, receiver_id),
+  constraint friendships_receiver_id_fkey foreign KEY (receiver_id) references users (id),
+  constraint friendships_sender_id_fkey foreign KEY (sender_id) references users (id),
+  constraint check_valid_status check (
+    (
+      (status)::text = any (
+        (
+          array[
+            'pending'::character varying,
+            'accepted'::character varying,
+            'declined'::character varying,
+            'blocked'::character varying
+          ]
+        )::text[]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_friendships_receiver_id on public.friendships using btree (receiver_id) TABLESPACE pg_default;
